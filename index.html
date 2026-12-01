@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="JARVIS">
+<meta name="theme-color" content="#000510">
+<title>J.A.R.V.I.S</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+:root{
+  --bg:#000510;
+  --panel:#020c1b;
+  --ring:#00cfff;
+  --ring2:#0066ff;
+  --glow:rgba(0,207,255,0.5);
+  --glow2:rgba(0,100,255,0.4);
+  --text:#c8e8ff;
+  --dim:#3a6080;
+  --danger:#ff2255;
+  --ok:#00ff99;
+  --warn:#ffaa00;
+}
+html,body{
+  height:100%;background:var(--bg);color:var(--text);
+  font-family:'Courier New',monospace;overflow:hidden;
+}
+body{
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+
+/* SCAN LINES */
+body::after{
+  content:'';position:fixed;inset:0;pointer-events:none;z-index:9999;
+  background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,0.03) 2px,rgba(0,0,0,0.03) 4px);
+}
+
+/* SETUP */
+#setup{
+  position:fixed;inset:0;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;padding:2rem;
+  background:var(--bg);z-index:100;
+}
+.setup-frame{
+  width:100%;max-width:340px;
+  border:1px solid var(--dim);
+  border-radius:4px;padding:2rem 1.5rem;
+  position:relative;
+  background:rgba(2,12,27,0.9);
+  box-shadow:0 0 40px rgba(0,100,255,0.15);
+}
+.setup-frame::before,.setup-frame::after{
+  content:'';position:absolute;width:12px;height:12px;border-color:var(--ring);border-style:solid;
+}
+.setup-frame::before{top:-1px;left:-1px;border-width:2px 0 0 2px;}
+.setup-frame::after{bottom:-1px;right:-1px;border-width:0 2px 2px 0;}
+.sys-label{font-size:.55rem;letter-spacing:.5em;color:var(--ring);margin-bottom:1.5rem;text-align:center;}
+.setup-frame h1{font-size:1.6rem;font-weight:400;letter-spacing:.35em;color:var(--ring);text-align:center;margin-bottom:.3rem;text-shadow:0 0 20px var(--glow);}
+.setup-frame .sub{font-size:.6rem;letter-spacing:.2em;color:var(--dim);text-align:center;margin-bottom:1.8rem;}
+.setup-frame p{font-size:.72rem;color:var(--dim);line-height:1.7;margin-bottom:1.4rem;text-align:center;}
+.setup-frame a{color:var(--ring);text-decoration:none;}
+.setup-frame input{
+  width:100%;background:rgba(0,207,255,0.03);
+  border:1px solid var(--dim);border-radius:2px;
+  color:var(--ring);font-size:.8rem;padding:.8rem .9rem;
+  outline:none;font-family:'Courier New',monospace;
+  letter-spacing:.05em;margin-bottom:.6rem;
+  transition:border-color .2s,box-shadow .2s;
+}
+.setup-frame input:focus{border-color:var(--ring);box-shadow:0 0 10px rgba(0,207,255,0.2);}
+.err-line{font-size:.65rem;color:var(--danger);min-height:1rem;margin-bottom:.6rem;letter-spacing:.05em;}
+.setup-frame button{
+  width:100%;background:transparent;
+  border:1px solid var(--ring);border-radius:2px;
+  color:var(--ring);font-size:.75rem;font-family:'Courier New',monospace;
+  letter-spacing:.3em;padding:.85rem;cursor:pointer;
+  transition:all .2s;text-shadow:0 0 10px var(--glow);
+  box-shadow:0 0 10px rgba(0,207,255,0.1);
+}
+.setup-frame button:active{background:rgba(0,207,255,0.1);}
+
+/* APP */
+#app{display:none;flex-direction:column;height:100%;}
+
+/* HEADER */
+.hdr{
+  display:flex;align-items:stretch;
+  padding:.7rem 1rem .5rem;
+  border-bottom:1px solid rgba(0,207,255,0.12);
+  gap:.8rem;
+  background:rgba(2,12,27,0.8);
+}
+.hdr-id{display:flex;flex-direction:column;justify-content:center;}
+.hdr-id .unit{font-size:.5rem;letter-spacing:.5em;color:var(--dim);}
+.hdr-id .name{font-size:1rem;letter-spacing:.3em;color:var(--ring);text-shadow:0 0 12px var(--glow);}
+.hdr-panels{flex:1;display:flex;gap:.5rem;align-items:center;justify-content:flex-end;}
+.hdr-panel{
+  font-size:.55rem;letter-spacing:.08em;
+  border:1px solid rgba(0,207,255,0.15);
+  border-radius:2px;padding:.3rem .5rem;
+  display:flex;flex-direction:column;align-items:center;gap:.15rem;
+  min-width:52px;
+}
+.hdr-panel .pval{font-size:.75rem;letter-spacing:.05em;color:var(--ring);}
+.hdr-panel .plbl{color:var(--dim);}
+
+/* STATUS BAR */
+.statusbar{
+  display:flex;align-items:center;gap:.6rem;
+  padding:.35rem 1rem;
+  background:rgba(0,0,0,0.3);
+  border-bottom:1px solid rgba(0,207,255,0.07);
+  font-size:.6rem;letter-spacing:.12em;
+}
+.sbar-dot{width:6px;height:6px;border-radius:50%;flex-shrink:0;}
+.sbar-dot.ok{background:var(--ok);box-shadow:0 0 6px var(--ok);}
+.sbar-dot.listen{background:var(--ring);box-shadow:0 0 8px var(--ring);animation:blink .7s infinite;}
+.sbar-dot.think{background:var(--warn);box-shadow:0 0 8px var(--warn);animation:blink .4s infinite;}
+.sbar-dot.speak{background:#aa66ff;box-shadow:0 0 8px #aa66ff;animation:blink .6s infinite;}
+.sbar-dot.err{background:var(--danger);box-shadow:0 0 8px var(--danger);}
+@keyframes blink{0%,100%{opacity:1;}50%{opacity:.2;}}
+#stxt{color:var(--text);flex:1;}
+.sbar-time{color:var(--dim);font-size:.55rem;}
+
+/* CHAT */
+.chat{
+  flex:1;overflow-y:auto;
+  padding:.8rem 1rem;
+  display:flex;flex-direction:column;gap:.7rem;
+  scroll-behavior:smooth;
+}
+.chat::-webkit-scrollbar{display:none;}
+
+/* LOG LINES */
+.log{font-size:.65rem;letter-spacing:.08em;color:var(--dim);padding:.1rem 0;}
+.log.sys{color:rgba(0,207,255,0.35);}
+
+/* MESSAGES */
+.msg{display:flex;flex-direction:column;max-width:90%;animation:fi .2s ease;}
+@keyframes fi{from{opacity:0;transform:translateY(5px);}to{opacity:1;transform:none;}}
+.msg.u{align-self:flex-end;}
+.msg.a{align-self:flex-start;}
+.msg .who{font-size:.5rem;letter-spacing:.3em;margin-bottom:.25rem;padding:0 .2rem;}
+.msg.u .who{color:rgba(0,207,255,0.4);text-align:right;}
+.msg.a .who{color:rgba(170,100,255,0.5);}
+.msg .bbl{
+  font-size:.82rem;line-height:1.6;padding:.6rem .9rem;
+  border-radius:2px;position:relative;
+}
+.msg.u .bbl{
+  background:rgba(0,100,255,0.08);
+  border:1px solid rgba(0,100,255,0.2);
+  border-bottom-right-radius:0;color:#a0d0ff;
+}
+.msg.a .bbl{
+  background:rgba(100,0,255,0.06);
+  border:1px solid rgba(170,100,255,0.2);
+  border-bottom-left-radius:0;color:var(--text);
+}
+.msg.a .bbl::before{
+  content:'';position:absolute;left:-1px;top:0;bottom:0;width:2px;
+  background:linear-gradient(to bottom,#aa66ff,transparent);
+  border-radius:1px;
+}
+
+/* THINKING */
+.think-wrap{display:flex;align-items:center;gap:.6rem;padding:.5rem 0;}
+.think-bar{height:2px;border-radius:1px;background:linear-gradient(to right,transparent,var(--warn),transparent);animation:scan 1.2s linear infinite;width:120px;}
+@keyframes scan{0%{opacity:.3;}50%{opacity:1;}100%{opacity:.3;}}
+.think-txt{font-size:.6rem;letter-spacing:.2em;color:var(--warn);}
+
+/* VISUALIZER */
+.viz-wrap{
+  display:flex;justify-content:center;align-items:center;
+  padding:.5rem 0;
+}
+#viz{display:block;}
+
+/* CONTROLS */
+.ctrl{
+  display:flex;flex-direction:column;align-items:center;gap:.6rem;
+  padding:.6rem 1rem .8rem;
+  border-top:1px solid rgba(0,207,255,0.1);
+  background:rgba(2,12,27,0.9);
+}
+
+/* TRANSCRIPT */
+.transcript{
+  width:100%;font-size:.7rem;letter-spacing:.05em;
+  color:var(--ring);min-height:1.1rem;text-align:center;
+  font-style:italic;opacity:.8;
+}
+
+/* MIC BUTTON */
+.mic-outer{position:relative;width:80px;height:80px;cursor:pointer;}
+.mic-ring1,.mic-ring2{
+  position:absolute;border-radius:50%;border:1px solid rgba(0,207,255,0.2);
+  top:50%;left:50%;transform:translate(-50%,-50%);
+}
+.mic-ring1{width:100%;height:100%;}
+.mic-ring2{width:120%;height:120%;border-color:rgba(0,207,255,0.08);}
+.mic-btn{
+  position:absolute;inset:0;border-radius:50%;
+  background:transparent;
+  border:2px solid var(--ring);
+  display:flex;align-items:center;justify-content:center;
+  box-shadow:0 0 20px rgba(0,207,255,0.15);
+  transition:all .2s;
+}
+.mic-outer.on .mic-btn{
+  background:rgba(0,207,255,0.1);
+  box-shadow:0 0 40px rgba(0,207,255,0.5),inset 0 0 20px rgba(0,207,255,0.1);
+  border-color:#fff;
+}
+.mic-outer.on .mic-ring1{animation:ripple 1.5s infinite;border-color:rgba(0,207,255,0.4);}
+.mic-outer.on .mic-ring2{animation:ripple 1.5s infinite .4s;border-color:rgba(0,207,255,0.2);}
+@keyframes ripple{0%{transform:translate(-50%,-50%) scale(1);opacity:1;}100%{transform:translate(-50%,-50%) scale(1.4);opacity:0;}}
+
+.side-btns{display:flex;gap:1.4rem;align-items:center;}
+.sbtn{
+  font-size:.55rem;letter-spacing:.2em;color:var(--dim);
+  border:1px solid rgba(0,207,255,0.1);border-radius:2px;
+  padding:.4rem .7rem;cursor:pointer;
+  background:transparent;font-family:'Courier New',monospace;
+  transition:all .2s;
+}
+.sbtn:active{background:rgba(0,207,255,0.05);color:var(--ring);}
+
+.btn-row{display:flex;align-items:center;gap:1.4rem;}
+
+/* TEXT INPUT */
+.txt-row{display:flex;width:100%;gap:.5rem;max-width:400px;}
+.txt-row input{
+  flex:1;background:rgba(0,207,255,0.03);
+  border:1px solid rgba(0,207,255,0.15);border-radius:2px;
+  color:var(--text);font-size:.78rem;padding:.55rem .9rem;
+  outline:none;font-family:'Courier New',monospace;
+  transition:border-color .2s;
+}
+.txt-row input:focus{border-color:var(--ring);}
+.txt-row button{
+  padding:.55rem .9rem;border-radius:2px;border:1px solid var(--ring);
+  background:transparent;color:var(--ring);font-size:.7rem;
+  font-family:'Courier New',monospace;letter-spacing:.1em;cursor:pointer;
+}
+.txt-row button:active{background:rgba(0,207,255,0.1);}
+
+.hint{font-size:.5rem;letter-spacing:.2em;color:var(--dim);text-align:center;}
+
+/* CORNER DECORATIONS */
+.corner-tl,.corner-tr,.corner-bl,.corner-br{
+  position:fixed;width:20px;height:20px;
+  border-color:rgba(0,207,255,0.2);border-style:solid;
+  pointer-events:none;z-index:9998;
+}
+.corner-tl{top:0;left:0;border-width:2px 0 0 2px;}
+.corner-tr{top:0;right:0;border-width:2px 2px 0 0;}
+.corner-bl{bottom:0;left:0;border-width:0 0 2px 2px;}
+.corner-br{bottom:0;right:0;border-width:0 2px 2px 0;}
+
+/* CFG OVERLAY */
+#cfg{display:none;position:fixed;inset:0;background:rgba(0,5,16,0.95);z-index:200;flex-direction:column;align-items:center;justify-content:center;padding:2rem;}
+#cfg h2{font-size:.7rem;letter-spacing:.4em;color:var(--ring);margin-bottom:1.5rem;}
+#cfg input{
+  width:100%;max-width:310px;background:rgba(0,207,255,0.03);
+  border:1px solid rgba(0,207,255,0.2);border-radius:2px;
+  color:var(--ring);font-size:.8rem;padding:.8rem .9rem;
+  outline:none;font-family:'Courier New',monospace;margin-bottom:.8rem;
+}
+#cfg .row{display:flex;gap:.6rem;width:100%;max-width:310px;}
+#cfg .row button{
+  flex:1;padding:.75rem;border-radius:2px;border:1px solid;
+  font-family:'Courier New',monospace;font-size:.65rem;
+  letter-spacing:.15em;cursor:pointer;background:transparent;
+}
+#cfg .save{border-color:var(--ring);color:var(--ring);}
+#cfg .cancel{border-color:var(--dim);color:var(--dim);}
+</style>
+</head>
+<body>
+
+<div class="corner-tl"></div>
+<div class="corner-tr"></div>
+<div class="corner-bl"></div>
+<div class="corner-br"></div>
+
+<!-- SETUP -->
+<div id="setup">
+  <div class="setup-frame">
+    <div class="sys-label">// SYSTEM INITIALISIERUNG //</div>
+    <h1>J.A.R.V.I.S</h1>
+    <div class="sub">JUST A RATHER VERY INTELLIGENT SYSTEM</div>
+    <p>Gemini API Key erforderlich.<br>Kostenlos auf <a href="https://aistudio.google.com/apikey" target="_blank">aistudio.google.com</a> → "Create API Key"</p>
+    <input type="password" id="ki" placeholder="API KEY EINGEBEN..." autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false">
+    <div class="err-line" id="kerr"></div>
+    <button id="startBtn">[ SYSTEM STARTEN ]</button>
+  </div>
+</div>
+
+<!-- CFG -->
+<div id="cfg">
+  <h2>// API KEY ÄNDERN //</h2>
+  <input type="password" id="cfgki" placeholder="NEUER KEY..." autocomplete="off" autocapitalize="none" autocorrect="off">
+  <div class="row">
+    <button class="cancel" id="cfgCancel">[ ABBRECHEN ]</button>
+    <button class="save" id="cfgSave">[ SPEICHERN ]</button>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app">
+  <div class="hdr">
+    <div class="hdr-id">
+      <div class="unit">ACTIVE UNIT</div>
+      <div class="name">J.A.R.V.I.S</div>
+    </div>
+    <div class="hdr-panels">
+      <div class="hdr-panel">
+        <div class="pval" id="hdr-time">--:--</div>
+        <div class="plbl">ZEIT</div>
+      </div>
+      <div class="hdr-panel">
+        <div class="pval ok-txt" id="hdr-sys">ONLINE</div>
+        <div class="plbl">STATUS</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="statusbar">
+    <div class="sbar-dot ok" id="dot"></div>
+    <span id="stxt">SYSTEM BEREIT</span>
+    <span class="sbar-time" id="stime"></span>
+  </div>
+
+  <div class="chat" id="chat"></div>
+
+  <div class="ctrl">
+    <div class="transcript" id="prev">&nbsp;</div>
+
+    <div class="btn-row">
+      <div class="sbtn" id="settBtn">[ CFG ]</div>
+      <div class="mic-outer" id="micOuter">
+        <div class="mic-ring2"></div>
+        <div class="mic-ring1"></div>
+        <div class="mic-btn">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none">
+            <rect x="9" y="2" width="6" height="12" rx="3" fill="var(--ring)"/>
+            <path d="M5 11a7 7 0 0 0 14 0" stroke="var(--ring)" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+            <line x1="12" y1="20" x2="12" y2="22" stroke="var(--ring)" stroke-width="1.8" stroke-linecap="round"/>
+            <line x1="8" y1="22" x2="16" y2="22" stroke="var(--ring)" stroke-width="1.8" stroke-linecap="round"/>
+          </svg>
+        </div>
+      </div>
+      <div class="sbtn" id="clearBtn">[ CLR ]</div>
+    </div>
+
+    <div class="txt-row">
+      <input type="text" id="txti" placeholder="// EINGABE..." autocorrect="on">
+      <button id="sendBtn">SEND</button>
+    </div>
+    <div class="hint">// MIKROFON ANTIPPEN → SPRECHEN → NOCHMAL TIPPEN //</div>
+  </div>
+</div>
+
+<script>
+(function(){
+  var key = localStorage.getItem('jv2_key') || '';
+  var history = [];
+  var listening = false;
+  var rec = null;
+  var transcript = '';
+  var msgCount = 0;
+
+  var SYSTEM = 'Du bist J.A.R.V.I.S – Just A Rather Very Intelligent System. Du bist ein KI-Assistent, präzise, direkt, leicht sarkastisch wie der echte Jarvis aus Iron Man. Antworte immer auf Deutsch. Kurz, klar, kein Bullshit. Maximal 3-4 Sätze pro Antwort.';
+
+  // Clock
+  function updateClock(){
+    var now = new Date();
+    var h = String(now.getHours()).padStart(2,'0');
+    var m = String(now.getMinutes()).padStart(2,'0');
+    var s = String(now.getSeconds()).padStart(2,'0');
+    var el = document.getElementById('hdr-time');
+    var sel = document.getElementById('stime');
+    if(el) el.textContent = h+':'+m;
+    if(sel) sel.textContent = h+':'+m+':'+s;
+  }
+  setInterval(updateClock, 1000);
+  updateClock();
+
+  // Boot
+  if(key){ bootApp(); }
+  else { document.getElementById('setup').style.display='flex'; }
+
+  // Setup
+  function addEv(id, ev, fn){
+    var el = document.getElementById(id);
+    if(!el) return;
+    el.addEventListener(ev, function(e){ e.preventDefault(); fn(); });
+  }
+
+  document.getElementById('startBtn').addEventListener('click', doSaveKey);
+  document.getElementById('startBtn').addEventListener('touchend', function(e){ e.preventDefault(); doSaveKey(); });
+  document.getElementById('ki').addEventListener('keydown', function(e){ if(e.key==='Enter') doSaveKey(); });
+
+  function doSaveKey(){
+    var v = (document.getElementById('ki').value||'').trim();
+    var err = document.getElementById('kerr');
+    if(!v || v.length < 10){
+      err.textContent = '> FEHLER: KEY UNGÜLTIG ODER ZU KURZ';
+      return;
+    }
+    err.textContent = '';
+    key = v;
+    localStorage.setItem('jv2_key', key);
+    bootApp();
+  }
+
+  function bootApp(){
+    document.getElementById('setup').style.display='none';
+    var app = document.getElementById('app');
+    app.style.display='flex';
+    sysLog('SYSTEM GESTARTET');
+    sysLog('SPRACHERKENNUNG: '+(window.SpeechRecognition||window.webkitSpeechRecognition?'VERFÜGBAR':'NICHT VERFÜGBAR'));
+    sysLog('SPRACHAUSGABE: '+(window.speechSynthesis?'VERFÜGBAR':'NICHT VERFÜGBAR'));
+    sysLog('API ENDPOINT: GEMINI 1.5 FLASH');
+    sysLog('BEREIT FÜR EINGABE...');
+    // Load voices
+    if(window.speechSynthesis){
+      window.speechSynthesis.getVoices();
+      if(window.speechSynthesis.onvoiceschanged !== undefined){
+        window.speechSynthesis.onvoiceschanged = function(){ window.speechSynthesis.getVoices(); };
+      }
+    }
+  }
+
+  // Settings
+  document.getElementById('settBtn').addEventListener('touchend', function(e){ e.preventDefault(); openCfg(); });
+  document.getElementById('settBtn').addEventListener('click', function(e){ e.preventDefault(); openCfg(); });
+  document.getElementById('cfgCancel').addEventListener('touchend', function(e){ e.preventDefault(); closeCfg(); });
+  document.getElementById('cfgCancel').addEventListener('click', function(e){ e.preventDefault(); closeCfg(); });
+  document.getElementById('cfgSave').addEventListener('touchend', function(e){ e.preventDefault(); saveCfg(); });
+  document.getElementById('cfgSave').addEventListener('click', function(e){ e.preventDefault(); saveCfg(); });
+
+  function openCfg(){ document.getElementById('cfg').style.display='flex'; }
+  function closeCfg(){ document.getElementById('cfg').style.display='none'; }
+  function saveCfg(){
+    var v = (document.getElementById('cfgki').value||'').trim();
+    if(v && v.length>10){ key=v; localStorage.setItem('jv2_key',key); }
+    closeCfg();
+    sysLog('API KEY AKTUALISIERT');
+  }
+
+  // Clear
+  document.getElementById('clearBtn').addEventListener('touchend', function(e){ e.preventDefault(); doClear(); });
+  document.getElementById('clearBtn').addEventListener('click', function(e){ e.preventDefault(); doClear(); });
+  function doClear(){
+    history=[];
+    document.getElementById('chat').innerHTML='';
+    sysLog('SPEICHER GELÖSCHT');
+    sysLog('BEREIT FÜR NEUE SESSION...');
+  }
+
+  // MIC
+  var micOuter = document.getElementById('micOuter');
+  micOuter.addEventListener('touchend', function(e){ e.preventDefault(); e.stopPropagation(); toggleMic(); });
+  micOuter.addEventListener('click', function(e){ e.preventDefault(); e.stopPropagation(); toggleMic(); });
+
+  function toggleMic(){
+    if(listening){ stopRec(); } else { startRec(); }
+  }
+
+  function startRec(){
+    var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if(!SR){
+      sysLog('FEHLER: Spracherkennung nicht unterstützt');
+      addMsg('a','Spracherkennung ist in diesem Browser nicht verfügbar. Bitte öffne diese Seite in Safari auf deinem iPhone.');
+      return;
+    }
+    try{
+      rec = new SR();
+      rec.lang='de-DE';
+      rec.continuous=false;
+      rec.interimResults=true;
+      rec.maxAlternatives=1;
+
+      rec.onstart=function(){
+        listening=true;
+        micOuter.classList.add('on');
+        setStatus('listen','HÖRE ZU... SPRECHE JETZT');
+        sysLog('MIKROFON AKTIV – WARTE AUF EINGABE');
+        setPrev('');
+      };
+
+      rec.onresult=function(e){
+        var interim='', final='';
+        for(var i=e.resultIndex;i<e.results.length;i++){
+          if(e.results[i].isFinal){ final+=e.results[i][0].transcript; }
+          else { interim+=e.results[i][0].transcript; }
+        }
+        transcript=final||interim;
+        setPrev('> '+transcript);
+      };
+
+      rec.onend=function(){
+        listening=false;
+        micOuter.classList.remove('on');
+        var t=transcript.trim();
+        transcript='';
+        setPrev('');
+        if(t){
+          sysLog('EINGABE ERKANNT: "'+t+'"');
+          processInput(t);
+        } else {
+          setStatus('ok','SYSTEM BEREIT');
+          sysLog('KEINE EINGABE ERKANNT');
+        }
+      };
+
+      rec.onerror=function(e){
+        listening=false;
+        micOuter.classList.remove('on');
+        transcript='';
+        setPrev('');
+        if(e.error==='not-allowed'){
+          setStatus('err','MIKROFON VERWEIGERT');
+          sysLog('FEHLER: Mikrofon-Zugriff verweigert');
+          addMsg('a','Mikrofon-Zugriff verweigert. Gehe zu Einstellungen → Safari → Mikrofon und tippe "Erlauben".');
+        } else if(e.error==='no-speech'){
+          setStatus('ok','SYSTEM BEREIT');
+          sysLog('TIMEOUT: Keine Sprache erkannt');
+        } else {
+          setStatus('err','FEHLER: '+e.error.toUpperCase());
+          sysLog('SPRACHFEHLER: '+e.error);
+        }
+      };
+
+      rec.start();
+    } catch(err){
+      sysLog('KRITISCHER FEHLER: '+err.message);
+      addMsg('a','Fehler: '+err.message);
+    }
+  }
+
+  function stopRec(){
+    if(rec){ try{ rec.stop(); }catch(e){} }
+  }
+
+  // TEXT SEND
+  document.getElementById('sendBtn').addEventListener('touchend', function(e){ e.preventDefault(); doSend(); });
+  document.getElementById('sendBtn').addEventListener('click', function(e){ e.preventDefault(); doSend(); });
+  document.getElementById('txti').addEventListener('keydown', function(e){
+    if(e.key==='Enter'){ e.preventDefault(); doSend(); }
+  });
+
+  function doSend(){
+    var inp=document.getElementById('txti');
+    var t=(inp.value||'').trim();
+    if(!t) return;
+    inp.value='';
+    processInput(t);
+  }
+
+  async function processInput(text){
+    addMsg('u',text);
+    history.push({role:'user',parts:[{text:text}]});
+    setStatus('think','VERARBEITE ANFRAGE...');
+    sysLog('API ANFRAGE GESENDET');
+
+    // Thinking indicator
+    var tid='th'+Date.now();
+    var el=document.createElement('div');
+    el.id=tid;
+    el.className='think-wrap';
+    el.innerHTML='<div class="think-bar"></div><span class="think-txt">ANALYSIERE...</span>';
+    document.getElementById('chat').appendChild(el);
+    scrollChat();
+
+    try{
+      var resp=await callGemini();
+      var th=document.getElementById(tid);
+      if(th) th.remove();
+      sysLog('ANTWORT EMPFANGEN ('+resp.length+' Zeichen)');
+      addMsg('a',resp);
+      history.push({role:'model',parts:[{text:resp}]});
+      setStatus('speak','SPRACHAUSGABE AKTIV');
+      sysLog('SPRACHAUSGABE GESTARTET');
+      speak(resp,function(){ setStatus('ok','SYSTEM BEREIT'); sysLog('SPRACHAUSGABE BEENDET'); });
+    } catch(err){
+      var th2=document.getElementById(tid);
+      if(th2) th2.remove();
+      setStatus('err','API FEHLER');
+      sysLog('FEHLER: '+err.message);
+      addMsg('a','⚠ '+err.message);
+      setTimeout(function(){ setStatus('ok','SYSTEM BEREIT'); },3000);
+    }
+  }
+
+  async function callGemini(){
+    var msgs=history.slice(-12);
+    var body={
+      system_instruction:{parts:[{text:SYSTEM}]},
+      contents:msgs,
+      generationConfig:{temperature:0.8,maxOutputTokens:400}
+    };
+    var url='https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key='+key;
+    var res=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    var data=await res.json();
+    if(!res.ok){
+      var em=(data.error&&data.error.message)||'Unbekannter Fehler';
+      if(em.indexOf('API_KEY_INVALID')>-1||em.indexOf('not valid')>-1)
+        throw new Error('API Key ungültig. [ CFG ] öffnen und Key prüfen.');
+      if(em.indexOf('quota')>-1||em.indexOf('QUOTA')>-1)
+        throw new Error('Tageslimit erreicht. Morgen wieder verfügbar.');
+      throw new Error(em.substring(0,120));
+    }
+    var txt=data&&data.candidates&&data.candidates[0]&&data.candidates[0].content&&data.candidates[0].content.parts&&data.candidates[0].content.parts[0]&&data.candidates[0].content.parts[0].text;
+    if(!txt) throw new Error('Leere Antwort von Gemini API.');
+    return txt;
+  }
+
+  function speak(text,cb){
+    var synth=window.speechSynthesis;
+    if(!synth){ if(cb) cb(); return; }
+    if(synth.speaking) synth.cancel();
+    var clean=text.replace(/[*_#`~⚠]/g,'').replace(/\s+/g,' ').trim();
+    var u=new SpeechSynthesisUtterance(clean);
+    u.lang='de-DE';
+    u.rate=1.05;
+    u.pitch=0.85;
+    var voices=synth.getVoices();
+    var dv=voices.find(function(v){ return v.lang==='de-DE'&&v.name.toLowerCase().indexOf('anna')>-1; })
+      ||voices.find(function(v){ return v.lang==='de-DE'; });
+    if(dv) u.voice=dv;
+    u.onend=function(){ if(cb) cb(); };
+    u.onerror=function(){ if(cb) cb(); };
+    synth.speak(u);
+  }
+
+  // UI HELPERS
+  function addMsg(role,text){
+    var chat=document.getElementById('chat');
+    var d=document.createElement('div');
+    d.className='msg '+(role==='u'?'u':'a');
+    var who=role==='u'?'// NUTZER':'// J.A.R.V.I.S';
+    d.innerHTML='<span class="who">'+who+'</span><div class="bbl">'+esc(text)+'</div>';
+    chat.appendChild(d);
+    scrollChat();
+    msgCount++;
+  }
+
+  function sysLog(txt){
+    var chat=document.getElementById('chat');
+    if(!chat) return;
+    var d=document.createElement('div');
+    d.className='log sys';
+    var now=new Date();
+    var ts=String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0')+':'+String(now.getSeconds()).padStart(2,'0');
+    d.textContent='['+ts+'] '+txt;
+    chat.appendChild(d);
+    scrollChat();
+  }
+
+  function setStatus(state,txt){
+    var d=document.getElementById('dot');
+    var s=document.getElementById('stxt');
+    var sys=document.getElementById('hdr-sys');
+    d.className='sbar-dot '+(state==='ok'?'ok':state);
+    s.textContent=txt;
+    if(sys){
+      if(state==='err'){ sys.textContent='FEHLER'; sys.style.color='var(--danger)'; }
+      else if(state==='think'){ sys.textContent='DENKT'; sys.style.color='var(--warn)'; }
+      else if(state==='listen'){ sys.textContent='HÖRT'; sys.style.color='var(--ring)'; }
+      else if(state==='speak'){ sys.textContent='SPRICHT'; sys.style.color='#aa66ff'; }
+      else { sys.textContent='ONLINE'; sys.style.color='var(--ok)'; }
+    }
+  }
+
+  function setPrev(txt){
+    var p=document.getElementById('prev');
+    if(p) p.textContent=txt||'\u00a0';
+  }
+
+  function scrollChat(){
+    var c=document.getElementById('chat');
+    if(c) c.scrollTop=c.scrollHeight;
+  }
+
+  function esc(t){
+    return t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\n/g,'<br>');
+  }
+
+})();
+</script>
+</body>
+</html>
